@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>今日の10件</title>
+<style>
+  :root { --bg:#f6f4f1; --card:#fff; --ink:#2b2622; --muted:#7a716a; --accent:#bf0000; --line:#e6e0d9; --ok:#2e7d4f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1d1b19; --card:#27241f; --ink:#efe9e2; --muted:#a39a91; --line:#3a352f; --accent:#ff6b6b; --ok:#6cc58e; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; }
+  h1 { font-size:17px; margin:0 0 6px; }
+  .progress { display:flex; align-items:center; gap:10px; font-size:14px; }
+  .bar { flex:1; height:8px; background:var(--line); border-radius:99px; overflow:hidden; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .3s; }
+  main { padding:12px 16px 80px; max-width:640px; margin:0 auto; }
+  .notice { font-size:13px; color:var(--muted); margin:6px 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:12px 0; }
+  .card.done { opacity:.55; }
+  .top { display:flex; gap:12px; }
+  .top img { width:84px; height:84px; object-fit:cover; border-radius:8px; background:var(--line); flex:none; }
+  .name { font-weight:600; font-size:14px; margin:0 0 4px; word-break:break-all; }
+  .meta { color:var(--muted); font-size:12px; }
+  textarea { width:100%; min-height:132px; overflow:hidden; margin-top:10px; padding:10px; font:inherit; font-size:15px; color:inherit;
+             background:var(--card); border:1px solid var(--line); border-radius:10px; resize:vertical; }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  button { font:inherit; font-size:15px; color:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:10px;
+           background:var(--card); }
+  button.primary { flex:1; background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.done { background:var(--ok); border-color:var(--ok); color:#fff; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:var(--bg);
+           padding:10px 16px; border-radius:99px; display:none; z-index:9; max-width:90%; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">今日の10件</h1>
+  <div class="progress"><span id="progressText">0/10件</span><div class="bar"><div id="progressBar"></div></div></div>
+</header>
+<main>
+  <p class="notice" id="info"></p>
+  <div id="list"></div>
+</main>
+<div id="toast"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const KEY = 'room-done-' + DATA.date;
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) {}
+let lastDone = 0;
+const $ = id => document.getElementById(id);
+
+function toast(text, ms = 3500) {
+  const t = $('toast'); t.textContent = text; t.style.display = 'block';
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms);
+}
+function saveDone() { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) {} }
+function progress() {
+  const n = DATA.items.filter(i => done.has(i.code)).length;
+  $('progressText').textContent = `${n}/${DATA.items.length}件`;
+  $('progressBar').style.width = (DATA.items.length ? n / DATA.items.length * 100 : 0) + '%';
+}
+function copy(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
+}
+function card(item) {
+  const el = document.createElement('div'); el.className = 'card' + (done.has(item.code) ? ' done' : '');
+  const top = document.createElement('div'); top.className = 'top';
+  const img = document.createElement('img'); img.src = item.image_url; img.alt = ''; img.loading = 'lazy';
+  const box = document.createElement('div');
+  const name = document.createElement('p'); name.className = 'name'; name.textContent = item.name;
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.textContent = [item.price != null ? item.price.toLocaleString() + '円' : '',
+    item.review_average ? `★${item.review_average.toFixed(1)}（${item.review_count}件）` : '',
+    item.keyword ? `季節: ${item.keyword}` : ''].filter(Boolean).join(' / ');
+  box.append(name, meta); top.append(img, box);
+  const ta = document.createElement('textarea'); ta.value = item.caption;
+  const actions = document.createElement('div'); actions.className = 'actions';
+  const open = document.createElement('button'); open.className = 'primary'; open.type = 'button';
+  open.textContent = 'コピーして投稿画面へ';
+  const mark = document.createElement('button'); mark.type = 'button';
+  const label = () => { mark.textContent = done.has(item.code) ? '投稿済み' : '投稿した'; mark.className = done.has(item.code) ? 'done' : ''; };
+  label();
+  open.onclick = () => {
+    const ok = copy(ta.value);                 // copy and open in the same tap (keeps the user gesture)
+    window.open(item.room_url, '_blank');
+    toast(ok ? '紹介文をコピーしました。貼り付けて投稿してください' : 'コピーできませんでした。文面を長押ししてコピーしてください', 4500);
+  };
+  mark.onclick = () => {
+    if (done.has(item.code)) { done.delete(item.code); el.classList.remove('done'); }
+    else {
+      const now = Date.now();
+      if (lastDone && now - lastDone < 30000) toast('ペースが速めです。ゆっくりめにいきましょう', 4500);
+      lastDone = now; done.add(item.code); el.classList.add('done');
+    }
+    saveDone(); label(); progress();
+  };
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; };
+  ta.addEventListener('input', fit); el.fit = fit;
+  actions.append(open, mark); el.append(top, ta, actions);
+  return el;
+}
+(function init() {
+  const d = new Date(DATA.date + 'T00:00:00');
+  $('title').textContent = `${d.getMonth() + 1}月${d.getDate()}日の10件`;
+  $('info').textContent = `季節のキーワード: ${DATA.keywords.join('・')}。「コピーして投稿画面へ」→ 貼り付けて投稿 → 「投稿した」の順に進めてください。投稿は自分の手で行います。`;
+  const cards = DATA.items.map(i => { const c = card(i); $('list').appendChild(c); return c; });
+  cards.forEach(c => c.fit());
+  window.addEventListener('load', () => cards.forEach(c => c.fit()));
+  progress();
+})();
+</script>
+</body>
+</html>

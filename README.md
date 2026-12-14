@@ -1,0 +1,19 @@
+# 今日の10件（スマホ用ページ）
+
+毎朝6時ごろ（日本時間）に、その月の季節に合った商品10件と紹介文を作り、GitHub Pagesで公開します。
+パソコンを切っていても、スマホで開けます。
+
+- ページには、商品名・価格・レビュー・紹介文・「コピーして投稿画面へ」ボタンだけを載せます。**楽天のID・キーや投稿の履歴は載せません。**
+- 楽天ROOMへの**投稿は、自分の手で**行います（自動投稿はしません）。
+- 楽天のアプリID・アクセスキーなどは、このリポジトリの Settings → Secrets に入れます（コードやページには出ません）。
+- このフォルダの中身は、非公開リポジトリの `rakuten_room/` から `tools/sync_room_today.py` で複製したものです。ここでは直接編集しません。
+
+## 設定（最初の1回）
+1. Settings → Pages → Build and deployment → Source を **GitHub Actions** にする。
+2. Settings → Secrets and variables → Actions → New repository secret で、次を登録する。
+   - `RAKUTEN_APP_ID`（楽天のアプリID）
+   - `RAKUTEN_ACCESS_KEY`（アクセスキー）
+   - `RAKUTEN_ALLOWED_SITE`（アプリ登録のサイト）
+   - `RAKUTEN_AFFILIATE_ID`（任意）
+3. 任意: Variables に `ROOM_BASE_TAGS`（先頭に付けたいハッシュタグ。カンマ区切り）。
+4. Actions タブ → daily-room-picks → Run workflow で、初回を手動で実行する。
