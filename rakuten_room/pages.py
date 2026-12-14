@@ -27,7 +27,9 @@ from .selectors import RoomSelectors
 JST = dt.timezone(dt.timedelta(hours=9))
 KEEP_DAYS = 30        # an item picked within this many days is not picked again
 KEEP_CAPTIONS = 300   # recent captions remembered, so new ones are written differently
-TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "mobile.html")
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+TEMPLATE = os.path.join(STATIC, "mobile.html")          # the ROOM page
+INSTA_TEMPLATE = os.path.join(STATIC, "insta.html")     # the Instagram page (a separate page, /insta/)
 
 
 def _load_json(path: str, default):
@@ -147,8 +149,10 @@ def build(out_dir: str, state_dir: str, *, ig_dir: str = "ig", **kwargs) -> tupl
                 "stale": bool(last), "error": reason}
         write_site(out_dir, data)
         result = {"count": len(data["items"]), "keywords": data["keywords"], "errors": 1}
-    if os.path.isdir(ig_dir):
-        shutil.copytree(ig_dir, os.path.join(out_dir, "ig"), dirs_exist_ok=True)
+    if os.path.isdir(ig_dir):  # a page of its own at /insta/, never mixed into the ROOM page
+        dest = os.path.join(out_dir, "insta")
+        shutil.copytree(ig_dir, dest, dirs_exist_ok=True)
+        shutil.copyfile(INSTA_TEMPLATE, os.path.join(dest, "index.html"))
     return room_ok, result
 
 
@@ -156,7 +160,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Build the phone site (static HTML)")
     parser.add_argument("--out", default="site", help="Output folder for the site")
     parser.add_argument("--state", default="state", help="Folder that remembers picked items and captions")
-    parser.add_argument("--ig", default="ig", help="Folder with the Instagram posts (copied into the site if present)")
+    parser.add_argument("--ig", default="ig", help="Folder with the Instagram posts (published as its own page, /insta/)")
     parser.add_argument("--count", type=int, default=10)
     args = parser.parse_args(argv)
     base_tags = [t.strip() for t in os.environ.get("ROOM_BASE_TAGS", "").split(",") if t.strip()]
