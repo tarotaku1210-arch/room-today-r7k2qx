@@ -108,7 +108,7 @@ function igFillSelect() {
 function igFetchFiles(post) {      // started as soon as a post is shown, so "save" can share instantly
   return Promise.all(post.images.map(async (src, i) => {
     const blob = await (await fetch(src)).blob();
-    return new File([blob], src.split('/').pop(), { type: blob.type || 'image/png' });
+    return new File([blob], src.split('?')[0].split('/').pop(), { type: blob.type || 'image/png' });
   }));
 }
 async function igSaveImages(post) {
