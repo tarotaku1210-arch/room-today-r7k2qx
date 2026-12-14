@@ -8,6 +8,7 @@ the same reason as in ``rakuten_affiliate.api`` (the platform keeps changing).
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -89,8 +90,12 @@ RANKING_ENDPOINT = "https://app.rakuten.co.jp/services/api/IchibaItem/Ranking/20
 RANKING_NEW_PLATFORM_ENDPOINT = "https://openapi.rakuten.co.jp/ichibaranking/api/IchibaItem/Ranking/20220601"
 
 
+_HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+
 def build_origin_headers(referer: str) -> dict:
-    """Referer/Origin headers from the registered site URL (ASCII/punycode only)."""
+    """Referer/Origin headers from the registered site URL (ASCII/punycode only).
+    The value itself is never put in an error message (logs may be public)."""
     if not referer:
         return {}
     parts = urllib.parse.urlsplit(referer if "://" in referer else f"https://{referer}")
@@ -99,12 +104,13 @@ def build_origin_headers(referer: str) -> dict:
         host = host.encode("idna").decode("ascii")
     except UnicodeError:
         host = ""
-    if "." not in host:
+    if not _HOST_RE.match(host):
         raise RakutenApiError(
-            f"RAKUTEN_ALLOWED_SITE / RAKUTEN_REFERER must be the site URL or domain "
-            f"registered in your Rakuten app (e.g. https://example.com/), got: {referer!r}"
+            "RAKUTEN_ALLOWED_SITE / RAKUTEN_REFERER must be the site URL or domain registered in your "
+            "Rakuten app (e.g. https://example.com/): letters, digits, dots and hyphens only, no spaces or quotes"
         )
-    origin = f"{parts.scheme}://{host}"
+    scheme = parts.scheme if parts.scheme in ("http", "https") else "https"
+    origin = f"{scheme}://{host}"
     return {"Referer": origin + "/", "Origin": origin}
 
 

@@ -16,7 +16,7 @@ from typing import Callable, Optional
 
 from rakuten_affiliate.api import RakutenApiError
 
-from .api import DEFAULT_ENDPOINT, NEW_PLATFORM_ENDPOINT, Item, search_items
+from .api import DEFAULT_ENDPOINT, NEW_PLATFORM_ENDPOINT, Item, build_origin_headers, search_items
 from .caption import unique_caption
 from .envutil import env, referer
 from .picks import pick_items
@@ -86,8 +86,17 @@ def run(
         lambda kw: search(kw, limit=30, sort="review-count", **creds), keywords,
         exclude=recent.__contains__, count=count, pause=pause)
     if not picks:
-        # Do not echo API messages beyond a short summary; nothing here contains a key.
-        raise SystemExit("No items could be picked today. " + (errors[0][:200] if errors else "No results."))
+        message = errors[0][:300] if errors else "No results."
+        if "REFERRER" in message.upper():
+            sent = build_origin_headers(creds["referer"]) if creds["referer"] else {}
+            origin = sent.get("Origin", "")
+            message += (
+                " | HINT: Rakuten did not accept the Referer. Check that the secret RAKUTEN_ALLOWED_SITE is exactly the "
+                "same as the 'allowed website' registered in the Rakuten app (same value as RAKUTEN_ALLOWED_SITE in the "
+                f"PC's .env). Sent: {'yes' if sent else 'NO Referer (secret empty?)'}"
+                + (f", scheme={origin.split('://')[0]}, host length={len(origin.split('://')[1])} chars" if origin else "")
+            )
+        raise SystemExit("No items could be picked today. " + message)
 
     template = RoomSelectors().post_url_template
     items = []

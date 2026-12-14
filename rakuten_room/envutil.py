@@ -22,7 +22,7 @@ def load_dotenv(path: str = ".env") -> None:
 def env(*names: str) -> str:
     """First non-empty value among the given variable names."""
     for name in names:
-        value = os.environ.get(name, "")
+        value = os.environ.get(name, "").strip().strip("\"'\u201c\u201d").strip()  # pasted values often carry quotes/spaces
         if value:
             return value
     return ""
