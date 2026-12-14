@@ -4,19 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>今日の10件</title>
+<title>今日の投稿</title>
 <style>
-  :root { --bg:#f6f4f1; --card:#fff; --ink:#2b2622; --muted:#7a716a; --accent:#bf0000; --line:#e6e0d9; --ok:#2e7d4f; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#1d1b19; --card:#27241f; --ink:#efe9e2; --muted:#a39a91; --line:#3a352f; --accent:#ff6b6b; --ok:#6cc58e; } }
+  :root { --bg:#f6f4f1; --card:#fff; --ink:#2b2622; --muted:#7a716a; --accent:#bf0000; --line:#e6e0d9; --ok:#2e7d4f; --ig:#1f6f5a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1d1b19; --card:#27241f; --ink:#efe9e2; --muted:#a39a91; --line:#3a352f; --accent:#ff6b6b; --ok:#6cc58e; --ig:#5fc7a8; } }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif; }
-  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; }
+  [hidden] { display:none !important; }
+  nav { position:sticky; top:0; z-index:6; display:flex; gap:6px; padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:10px 6px; font-size:14px; font-weight:600; border-radius:10px; }
+  nav button.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:17px; margin:0 0 6px; }
   .progress { display:flex; align-items:center; gap:10px; font-size:14px; }
   .bar { flex:1; height:8px; background:var(--line); border-radius:99px; overflow:hidden; }
   .bar > div { height:100%; width:0; background:var(--accent); transition:width .3s; }
+  #igProgressBar { background:var(--ig); }
   main { padding:12px 16px 80px; max-width:640px; margin:0 auto; }
   .notice { font-size:13px; color:var(--muted); margin:6px 0 12px; }
+  .warn { background:var(--card); border:1px solid var(--accent); border-radius:10px; padding:10px 12px; font-size:13px; margin:8px 0 12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:12px 0; }
   .card.done { opacity:.55; }
   .top { display:flex; gap:12px; }
@@ -26,47 +32,93 @@
   textarea { width:100%; min-height:132px; overflow:hidden; margin-top:10px; padding:10px; font:inherit; font-size:15px; color:inherit;
              background:var(--card); border:1px solid var(--line); border-radius:10px; resize:vertical; }
   .actions { display:flex; gap:8px; margin-top:10px; }
-  button { font:inherit; font-size:15px; color:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:10px;
-           background:var(--card); }
+  button { font:inherit; font-size:15px; color:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
   button.primary { flex:1; background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button.done { background:var(--ok); border-color:var(--ok); color:#fff; }
   #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:var(--bg);
            padding:10px 16px; border-radius:99px; display:none; z-index:9; max-width:90%; font-size:14px; }
+  /* Instagram */
+  .pick { display:flex; align-items:center; gap:10px; font-size:14px; margin:4px 0 10px; }
+  .pick select { flex:1; font:inherit; font-size:16px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:inherit; }
+  .slides { display:flex; flex-direction:column; gap:10px; margin:10px 0; }
+  .slide { position:relative; }
+  .slide img { display:block; width:100%; height:auto; border-radius:10px; border:1px solid var(--line); background:var(--line); }
+  .slide span { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:2px 8px; border-radius:99px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .grid button { width:100%; }
+  button.ig { background:var(--ig); border-color:var(--ig); color:#fff; font-weight:600; }
+  .finished { text-align:center; padding:28px 12px; }
+  .finished strong { display:block; font-size:22px; margin-bottom:6px; }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="title">今日の10件</h1>
-  <div class="progress"><span id="progressText">0/10件</span><div class="bar"><div id="progressBar"></div></div></div>
-</header>
-<main>
-  <p class="notice" id="info"></p>
-  <div id="list"></div>
-</main>
+<nav>
+  <button id="tabRoom" type="button" class="on">ROOM 今日の10件</button>
+  <button id="tabIg" type="button">インスタ 今日の1本</button>
+</nav>
+
+<section id="roomView">
+  <header>
+    <h1 id="title">今日の10件</h1>
+    <div class="progress"><span id="progressText">0/10件</span><div class="bar"><div id="progressBar"></div></div></div>
+  </header>
+  <main>
+    <div class="warn" id="roomWarn" hidden></div>
+    <p class="notice" id="info"></p>
+    <div id="list"></div>
+  </main>
+</section>
+
+<section id="igView" hidden>
+  <header>
+    <h1 id="igTitle">インスタ 今日の1本</h1>
+    <div class="progress"><span id="igProgressText">0/0本</span><div class="bar"><div id="igProgressBar"></div></div></div>
+  </header>
+  <main>
+    <p class="notice">このページは何も投稿しません。画像を保存し、文章をコピーしたら、Instagramのアプリを開いて、自分で投稿してください。</p>
+    <label class="pick">番号を選ぶ <select id="igSelect"></select></label>
+    <div id="igBody"></div>
+  </main>
+</section>
+
 <div id="toast"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const DATA = JSON.parse(document.getElementById('data').textContent);
-const KEY = 'room-done-' + DATA.date;
-let done = new Set();
-try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) {}
-let lastDone = 0;
 const $ = id => document.getElementById(id);
 
 function toast(text, ms = 3500) {
   const t = $('toast'); t.textContent = text; t.style.display = 'block';
   clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms);
 }
+function copy(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
+}
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  const ig = name === 'ig';
+  $('roomView').hidden = ig; $('igView').hidden = !ig;
+  $('tabRoom').className = ig ? '' : 'on'; $('tabIg').className = ig ? 'on' : '';
+  try { history.replaceState(null, '', ig ? '#insta' : '#room'); } catch (e) {}
+  if (ig) igInit();
+}
+$('tabRoom').onclick = () => showTab('room');
+$('tabIg').onclick = () => showTab('ig');
+
+/* ---------- ROOM: today's 10 ---------- */
+const KEY = 'room-done-' + DATA.date;
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) {}
+let lastDone = 0;
+
 function saveDone() { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) {} }
 function progress() {
   const n = DATA.items.filter(i => done.has(i.code)).length;
   $('progressText').textContent = `${n}/${DATA.items.length}件`;
   $('progressBar').style.width = (DATA.items.length ? n / DATA.items.length * 100 : 0) + '%';
-}
-function copy(text) {
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); return true; } } catch (e) {}
-  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
 }
 function card(item) {
   const el = document.createElement('div'); el.className = 'card' + (done.has(item.code) ? ' done' : '');
@@ -100,20 +152,145 @@ function card(item) {
     }
     saveDone(); label(); progress();
   };
+  actions.append(open, mark);
   const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; };
   ta.addEventListener('input', fit); el.fit = fit;
-  actions.append(open, mark); el.append(top, ta, actions);
+  el.append(top, ta, actions);
   return el;
 }
-(function init() {
+(function initRoom() {
   const d = new Date(DATA.date + 'T00:00:00');
   $('title').textContent = `${d.getMonth() + 1}月${d.getDate()}日の10件`;
-  $('info').textContent = `季節のキーワード: ${DATA.keywords.join('・')}。「コピーして投稿画面へ」→ 貼り付けて投稿 → 「投稿した」の順に進めてください。投稿は自分の手で行います。`;
+  if (DATA.error) {
+    const w = $('roomWarn'); w.hidden = false;
+    w.textContent = (DATA.stale ? '今日の10件を取得できなかったため、前回の10件を表示しています。' : '今日の10件を取得できませんでした。')
+      + ' 理由: ' + DATA.error;
+  }
+  $('info').textContent = DATA.items.length
+    ? `季節のキーワード: ${DATA.keywords.join('・')}。「コピーして投稿画面へ」→ 貼り付けて投稿 → 「投稿した」の順に進めてください。投稿は自分の手で行います。`
+    : '';
   const cards = DATA.items.map(i => { const c = card(i); $('list').appendChild(c); return c; });
   cards.forEach(c => c.fit());
   window.addEventListener('load', () => cards.forEach(c => c.fit()));
   progress();
 })();
+
+/* ---------- Instagram: today's 1 post ---------- */
+const IG_KEY = 'ig-done-v1';
+let igPosts = null, igDone = new Set(), igCurrent = null, igFiles = null, igStarted = false;
+try { igDone = new Set(JSON.parse(localStorage.getItem(IG_KEY) || '[]')); } catch (e) {}
+function igSave() { try { localStorage.setItem(IG_KEY, JSON.stringify([...igDone])); } catch (e) {} }
+const igNumbers = () => igPosts.map(p => p.number);
+function igNextUnposted(after) {
+  const nums = igNumbers();
+  const later = nums.filter(n => n > after && !igDone.has(n));
+  if (later.length) return later[0];
+  const any = nums.filter(n => !igDone.has(n));
+  return any.length ? any[0] : null;
+}
+function igProgress() {
+  const n = igPosts.filter(p => igDone.has(p.number)).length;
+  $('igProgressText').textContent = `${n}/${igPosts.length}本`;
+  $('igProgressBar').style.width = (igPosts.length ? n / igPosts.length * 100 : 0) + '%';
+}
+function igFillSelect() {
+  const sel = $('igSelect'); sel.textContent = '';
+  igPosts.forEach(p => {
+    const o = document.createElement('option'); o.value = p.number;
+    o.textContent = `${p.number}${igDone.has(p.number) ? '  ✓ 投稿済み' : ''}`;
+    if (p.number === igCurrent) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+function igFetchFiles(post) {      // started as soon as a post is shown, so "save" can share instantly
+  return Promise.all(post.images.map(async (src, i) => {
+    const blob = await (await fetch(src)).blob();
+    return new File([blob], src.split('/').pop(), { type: blob.type || 'image/png' });
+  }));
+}
+async function igSaveImages(post) {
+  try {
+    const files = await igFiles;
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+  } catch (e) {}
+  toast('まとめて保存できない端末です。画像を1枚ずつ長押しして、「写真に追加」（保存）してください', 7000);
+  const first = document.querySelector('.slide img'); if (first) first.scrollIntoView({ behavior: 'smooth' });
+}
+function igOpenApp() {
+  window.location.href = 'instagram://app';        // only opens the app; nothing is posted from here
+  setTimeout(() => { if (!document.hidden) window.location.href = 'https://www.instagram.com/'; }, 1500);
+}
+function igRender() {
+  const body = $('igBody'); body.textContent = '';
+  igFillSelect(); igProgress();
+  if (igCurrent === null) {
+    const f = document.createElement('div'); f.className = 'card finished';
+    const s = document.createElement('strong'); s.textContent = '全部出しました';
+    const p = document.createElement('div'); p.className = 'meta';
+    p.textContent = `${Math.min(...igNumbers())}〜${Math.max(...igNumbers())}の${igPosts.length}本を、すべて投稿済みにしました。番号を選ぶと、もう一度見られます。`;
+    const again = document.createElement('button'); again.type = 'button'; again.textContent = 'もう一度見る';
+    again.onclick = () => { igCurrent = Math.min(...igNumbers()); igRender(); window.scrollTo({ top: 0 }); };
+    f.append(s, p, again); body.appendChild(f); return;
+  }
+  const post = igPosts.find(p => p.number === igCurrent);
+  const isDone = igDone.has(post.number);
+  igFiles = igFetchFiles(post); igFiles.catch(() => {});
+  $('igTitle').textContent = `インスタ ${post.number}番（5枚）` + (isDone ? ' 投稿済み' : '');
+  const slides = document.createElement('div'); slides.className = 'slides';
+  post.images.forEach((src, i) => {
+    const w = document.createElement('div'); w.className = 'slide';
+    const im = document.createElement('img'); im.src = src; im.alt = `${post.number}番 ${i + 1}枚目`; im.loading = 'lazy';
+    const c = document.createElement('span'); c.textContent = `${i + 1}/${post.images.length}`;
+    w.append(im, c); slides.appendChild(w);
+  });
+  const ta = document.createElement('textarea'); ta.value = post.caption;
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; };
+  ta.addEventListener('input', fit);
+  const grid = document.createElement('div'); grid.className = 'grid';
+  const bSave = document.createElement('button'); bSave.type = 'button'; bSave.className = 'ig'; bSave.textContent = '画像を保存';
+  bSave.onclick = () => igSaveImages(post);
+  const bCopy = document.createElement('button'); bCopy.type = 'button'; bCopy.textContent = '文章をコピー';
+  bCopy.onclick = () => toast(copy(ta.value) ? '文章をコピーしました' : 'コピーできませんでした。文章を長押ししてコピーしてください');
+  const bOpen = document.createElement('button'); bOpen.type = 'button'; bOpen.textContent = 'Instagramを開く';
+  bOpen.onclick = igOpenApp;
+  const bDone = document.createElement('button'); bDone.type = 'button';
+  if (isDone) {
+    bDone.textContent = '未投稿に戻す';
+    bDone.onclick = () => { igDone.delete(post.number); igSave(); igRender(); };
+  } else {
+    bDone.className = 'done'; bDone.textContent = '投稿した ✓';
+    bDone.onclick = () => {
+      igDone.add(post.number); igSave();
+      igCurrent = igNextUnposted(post.number);          // next number; null when everything is done
+      igRender(); window.scrollTo({ top: 0 });
+      toast(igCurrent === null ? '全部出しました' : `次は ${igCurrent} 番です`);
+    };
+  }
+  grid.append(bSave, bCopy, bOpen, bDone);
+  body.append(grid, slides, ta);
+  fit(); setTimeout(fit, 300);
+}
+async function igInit() {
+  if (igStarted) return; igStarted = true;
+  const body = $('igBody'); body.textContent = '読み込み中…';
+  try {
+    const r = await fetch('ig/posts.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    igPosts = (await r.json()).posts;
+    if (!igPosts || !igPosts.length) throw new Error('no posts');
+  } catch (e) {
+    body.textContent = 'インスタの投稿データを読み込めませんでした。時間をおいて、開き直してください。';
+    igStarted = false; return;
+  }
+  igCurrent = igNextUnposted(-1);
+  $('igSelect').onchange = ev => { igCurrent = Number(ev.target.value); igRender(); window.scrollTo({ top: 0 }); };
+  igRender();
+}
+
+if (location.hash === '#insta') showTab('ig');
 </script>
 </body>
 </html>

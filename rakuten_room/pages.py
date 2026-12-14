@@ -11,6 +11,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 from typing import Callable, Optional
 
@@ -51,6 +52,14 @@ def render_page(data: dict) -> str:
         html = f.read()
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
     return html.replace("__DATA__", blob)
+
+
+def write_site(out_dir: str, data: dict) -> None:
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(render_page(data))
+    with open(os.path.join(out_dir, "robots.txt"), "w", encoding="utf-8") as f:
+        f.write("User-agent: *\nDisallow: /\n")
 
 
 def run(
@@ -111,11 +120,8 @@ def run(
         })
 
     data = {"date": today.isoformat(), "keywords": keywords, "items": items}
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(render_page(data))
-    with open(os.path.join(out_dir, "robots.txt"), "w", encoding="utf-8") as f:
-        f.write("User-agent: *\nDisallow: /\n")
+    write_site(out_dir, data)
+    _save_json(os.path.join(state_dir, "last_data.json"), data)  # shown again if a later day cannot be built
 
     for item, _ in picks:
         picked[item.code] = today.isoformat()
@@ -125,20 +131,45 @@ def run(
     return {"count": len(items), "keywords": keywords, "errors": len(errors)}
 
 
+def build(out_dir: str, state_dir: str, *, ig_dir: str = "ig", **kwargs) -> tuple[bool, dict]:
+    """Builds the whole site. If today's ROOM picks cannot be made (API trouble, wrong settings), the
+    page still goes out with the last good list (marked as old) and the reason, so the other tabs
+    keep working. Returns (room_ok, result)."""
+    room_ok, result = True, {}
+    try:
+        result = run(out_dir, state_dir, **kwargs)
+    except SystemExit as e:
+        room_ok = False
+        reason = " ".join(str(e.code).split())[:400]
+        last = _load_json(os.path.join(state_dir, "last_data.json"), None)
+        data = {"date": (last or {}).get("date") or dt.datetime.now(JST).date().isoformat(),
+                "keywords": (last or {}).get("keywords", []), "items": (last or {}).get("items", []),
+                "stale": bool(last), "error": reason}
+        write_site(out_dir, data)
+        result = {"count": len(data["items"]), "keywords": data["keywords"], "errors": 1}
+    if os.path.isdir(ig_dir):
+        shutil.copytree(ig_dir, os.path.join(out_dir, "ig"), dirs_exist_ok=True)
+    return room_ok, result
+
+
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Build today's phone page (static HTML)")
-    parser.add_argument("--out", default="site", help="Output folder for the page")
+    parser = argparse.ArgumentParser(description="Build the phone site (static HTML)")
+    parser.add_argument("--out", default="site", help="Output folder for the site")
     parser.add_argument("--state", default="state", help="Folder that remembers picked items and captions")
+    parser.add_argument("--ig", default="ig", help="Folder with the Instagram posts (copied into the site if present)")
     parser.add_argument("--count", type=int, default=10)
     args = parser.parse_args(argv)
     base_tags = [t.strip() for t in os.environ.get("ROOM_BASE_TAGS", "").split(",") if t.strip()]
-    try:
-        result = run(args.out, args.state, count=args.count, base_tags=base_tags)
-    except RakutenApiError as e:  # pragma: no cover - run() turns these into "no items"
-        print(f"Rakuten API error: {str(e)[:200]}", file=sys.stderr)
-        return 1
-    print(f"Built {result['count']} items for keywords: {', '.join(result['keywords'])}"
-          + (f" ({result['errors']} keyword searches failed)" if result["errors"] else ""))
+    room_ok, result = build(args.out, args.state, ig_dir=args.ig, count=args.count, base_tags=base_tags)
+    if room_ok:
+        print(f"Built {result['count']} ROOM items for keywords: {', '.join(result['keywords'])}"
+              + (f" ({result['errors']} keyword searches failed)" if result["errors"] else ""))
+    else:
+        print("::warning::Today's ROOM picks could not be built; the page shows the last good list and the reason.")
+    out_file = os.environ.get("GITHUB_OUTPUT")
+    if out_file:
+        with open(out_file, "a", encoding="utf-8") as f:
+            f.write(f"room_ok={'true' if room_ok else 'false'}\n")
     return 0
 
 

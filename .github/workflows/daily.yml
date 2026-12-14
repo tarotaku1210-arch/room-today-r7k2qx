@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      room_ok: ${{ steps.build.outputs.room_ok }}
     steps:
       - name: Check that the secrets are registered
         env:
@@ -51,13 +53,14 @@ jobs:
           python-version: "3.12"
 
       - name: Build today's page
+        id: build
         env:
           RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
           RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
           RAKUTEN_ALLOWED_SITE: ${{ secrets.RAKUTEN_ALLOWED_SITE }}
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
           ROOM_BASE_TAGS: ${{ vars.ROOM_BASE_TAGS }}
-        run: python generate.py --out site --state state_repo
+        run: python generate.py --out site --state state_repo --ig ig
 
       - name: Save the state (a daily commit also keeps the schedule from being paused)
         env:
@@ -90,3 +93,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  report:
+    # The page above is published even when today's ROOM picks failed (the Instagram tab keeps working);
+    # this job turns the run red so that you notice and can look at the log of "Build today's page".
+    needs: [build, deploy]
+    if: ${{ needs.build.outputs.room_ok == 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Today's ROOM picks could not be made. The page was published with the last good list. See the log of 'Build today's page'."
+          exit 1
