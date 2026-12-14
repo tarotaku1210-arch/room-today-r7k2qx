@@ -18,14 +18,33 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check that the secrets are registered
+        env:
+          APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          ALLOWED_SITE: ${{ secrets.RAKUTEN_ALLOWED_SITE }}
+        run: |
+          missing=""
+          [ -z "$APP_ID" ] && missing="$missing RAKUTEN_APP_ID"
+          [ -z "$ACCESS_KEY" ] && missing="$missing RAKUTEN_ACCESS_KEY"
+          [ -z "$ALLOWED_SITE" ] && missing="$missing RAKUTEN_ALLOWED_SITE"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets not found:$missing . Add them under Settings > Secrets and variables > Actions > Repository secrets (not Variables, not Environment secrets), with exactly these names."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
-      - name: Load the saved state (skipped on the very first run)
-        uses: actions/checkout@v4
-        with:
-          ref: state
-          path: state_repo
-        continue-on-error: true
+      - name: Load the saved state (there is none on the very first run)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if git ls-remote --exit-code --heads origin state >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch state \
+              "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" state_repo
+          else
+            mkdir -p state_repo
+          fi
 
       - uses: actions/setup-python@v5
         with:
