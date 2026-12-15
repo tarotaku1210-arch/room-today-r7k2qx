@@ -44,6 +44,7 @@
   </header>
   <main>
     <div class="warn" id="roomWarn" hidden></div>
+    <p class="notice" id="saleNote" hidden></p>
     <p class="notice" id="info"></p>
     <div id="list"></div>
   </main>
@@ -88,6 +89,13 @@ function card(item) {
     item.keyword ? `季節: ${item.keyword}` : ''].filter(Boolean).join(' / ');
   box.append(name, meta); top.append(img, box);
   const ta = document.createElement('textarea'); ta.value = item.caption;
+  let edited = false; ta.addEventListener('input', () => { edited = true; });
+  el.setSale = idx => {                                  // a sale line in front only while a sale is on
+    if (edited) return;
+    const line = idx >= 0 && item.sale_lines ? item.sale_lines[idx] : '';
+    ta.value = (line ? line + '\n' : '') + item.caption;
+    el.fit();
+  };
   const actions = document.createElement('div'); actions.className = 'actions';
   const open = document.createElement('button'); open.className = 'primary'; open.type = 'button';
   open.textContent = 'コピーして投稿画面へ';
@@ -128,6 +136,18 @@ function card(item) {
   const cards = DATA.items.map(i => { const c = card(i); $('list').appendChild(c); return c; });
   cards.forEach(c => c.fit());
   window.addEventListener('load', () => cards.forEach(c => c.fit()));
+  const SALES = (DATA.sales || []).map(x => ({ name: x.name, start: Date.parse(x.start), end: Date.parse(x.end) }));
+  let shown = -2;
+  function applySale() {
+    const now = Date.now();
+    const idx = SALES.findIndex(x => now >= x.start && now < x.end);   // decided when the page is opened, not when it was built
+    if (idx === shown) return;
+    shown = idx; cards.forEach(c => c.setSale(idx));
+    const note = $('saleNote');
+    note.hidden = idx < 0;
+    if (idx >= 0) note.textContent = `いまは「${SALES[idx].name}」の期間中です。紹介文の先頭に、セールの一言を足しています（消してもかまいません）。`;
+  }
+  applySale(); setInterval(applySale, 60000); document.addEventListener('visibilitychange', applySale);
   progress();
 })();
 

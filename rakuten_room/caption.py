@@ -404,6 +404,37 @@ def build_caption(
     return _cap("\n".join(line.rstrip() for line in text.splitlines()).strip())
 
 
+# --- sale line: one short sentence put before line 1 while a Rakuten sale is on ------------------
+# No numbers, point rates or prices: only "buy it while the sale is on". {sale} is the sale's short name.
+SALE_GENRES = [
+    (("着る毛布", "着るブランケット"), "着る毛布"), (("ブランケット", "ひざ掛け", "ひざかけ"), "ブランケット"),
+    (("加湿器", "加湿"), "加湿器"), (("空気清浄", "清浄機"), "空気清浄機"),
+    (("掃除", "クリーナー", "モップ", "ワイパー"), "掃除グッズ"), (("収納", "ラック", "ボックス", "整理"), "収納アイテム"),
+    (("枕", "布団", "毛布", "シーツ", "パジャマ"), "寝具"), (("コーヒー", "紅茶", "お茶", "ティー"), "お茶の時間のアイテム"),
+    (("マグ", "カップ", "ティーカップ", "グラス"), "お気に入りの器"), (("キッチン", "フライパン", "鍋", "包丁", "調理"), "キッチン用品"),
+    (("バッグ", "リュック", "財布", "ポーチ"), "バッグや小物"),
+    (("スキンケア", "化粧", "美容", "クリーム", "パック", "ヘアケア", "シャンプー"), "美容アイテム"),
+    (("ペット", "犬", "猫"), "ペットグッズ"), (("あったか", "暖", "ヒーター", "ホットカーペット"), "防寒グッズ"),
+]
+SALE_TEMPLATES = [
+    "{sale}のうちに買っておきたい{genre}", "{sale}にそろえておきたい{genre}", "{sale}のタイミングで選びたい{genre}",
+    "{sale}の買い物リストに入れておきたい{genre}", "{sale}をきっかけに見直したい{genre}", "{sale}で選ぶならこれ",
+]
+_SALE_BANNED = re.compile(r"[0-9０-９]|倍|%|％|円|ポイント|ポイ活|割|半額|特価|OFF|off|クーポン|最安|激安|格安|安い|お得")
+
+
+def sale_label(label: str) -> str:
+    """The sale's short name for the sentence; one that carries numbers, rates or prices becomes 'セール'."""
+    label = " ".join((label or "").split())
+    return "セール" if not label or _SALE_BANNED.search(label) else label
+
+
+def sale_line(item: Item, label: str, *, variant: int = 0) -> str:
+    rng = random.Random(f"sale:{item.code}:{variant}")
+    genre = "贈り物" if is_gift(item) else (_best_match(item, SALE_GENRES) or "アイテム")
+    return rng.choice(SALE_TEMPLATES).format(sale=sale_label(label), genre=genre)
+
+
 # --- no-repeat guard ----------------------------------------------------------------------------
 def _bigrams(text: str) -> set:
     body = "".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
@@ -417,9 +448,15 @@ def similarity(a: str, b: str) -> float:
     return len(x & y) / len(x | y) if x and y else 0.0
 
 
+def _body(caption: str) -> list[str]:
+    lines = caption.splitlines()
+    return lines[1:] if len(lines) >= 5 else lines          # drop a sale line, if one was added on top
+
+
 def first_line(caption: str) -> str:
-    """The first line ('〇〇な人へ。'), used to avoid repeating the same opening."""
-    return caption.splitlines()[0].strip() if caption else ""
+    """The '〇〇な人へ。' line, used to avoid repeating the same opening."""
+    body = _body(caption)
+    return body[0].strip() if body else ""
 
 
 def unique_caption(
@@ -435,13 +472,13 @@ def unique_caption(
     """Tries variants until the caption is not too similar to any in `used`."""
     used = list(used)
     used_openings = {first_line(u) for u in used}
-    used_benefits = {u.splitlines()[1].strip() for u in used if len(u.splitlines()) > 1}
+    used_benefits = {_body(u)[1].strip() for u in used if len(_body(u)) > 1}
     best, best_score = "", 4.0
     for variant in range(max_tries):
         caption = build_caption(item, template=template, hashtags=hashtags, variant=variant,
                                 auto_tags=auto_tags)
         score = max((similarity(caption, u) for u in used), default=0.0)
-        lines = caption.splitlines()
+        lines = _body(caption)
         if first_line(caption) in used_openings:
             score += 1.0  # same opening line as an earlier post: only as a last resort
         if len(lines) > 1 and lines[1].strip() in used_benefits:

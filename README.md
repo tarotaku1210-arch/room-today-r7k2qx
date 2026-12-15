@@ -10,6 +10,12 @@
 - 楽天のアプリID・アクセスキーなどは、このリポジトリの Settings → Secrets に入れます（コードやページには出ません）。
 - このフォルダの中身は、非公開リポジトリの `rakuten_room/` から `tools/sync_room_today.py` で複製したものです。ここでは直接編集しません。
 
+## セール期間の一言（任意）
+`sales.txt` に、楽天のセールの期間（日本時間）を書くと、その期間中だけ、ROOMの紹介文の先頭に、
+「大感謝祭のうちに買っておきたい加湿器」のような一言が1行入ります（数字・値段・ポイントは入りません）。
+期間外は、いつもの紹介文です。インスタ用ページには、影響しません。書き方は、`sales.txt` の先頭に書いてあります。
+GitHubで `sales.txt` を開き、えんぴつのマークで直せます（スマホでも可）。反映は、Actions → Run workflow で、すぐにできます。
+
 ## 設定（最初の1回）
 1. Settings → Pages → Build and deployment → Source を **GitHub Actions** にする。
 2. Settings → Secrets and variables → Actions → New repository secret で、次を登録する。

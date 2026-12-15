@@ -18,10 +18,11 @@ from typing import Callable, Optional
 from rakuten_affiliate.api import RakutenApiError
 
 from .api import DEFAULT_ENDPOINT, NEW_PLATFORM_ENDPOINT, Item, build_origin_headers, search_items
-from .caption import unique_caption
+from .caption import sale_line, unique_caption
 from .envutil import env, referer
 from .picks import pick_items
 from .seasonal import seasonal_keywords
+from .sales import Sale, load_sales, relevant
 from .selectors import RoomSelectors
 
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -73,8 +74,12 @@ def run(
     pause: float = 1.0,
     count: int = 10,
     base_tags: Optional[list[str]] = None,
+    sales: Optional[list[Sale]] = None,
+    now: Optional[dt.datetime] = None,
 ) -> dict:
-    today = today or dt.datetime.now(JST).date()
+    now = now or dt.datetime.now(JST)
+    today = today or now.date()
+    sales = relevant(sales or [], now)       # on now, or starting within 36 hours
     app_id = env("RAKUTEN_APPLICATION_ID", "RAKUTEN_APP_ID")
     if not app_id:
         raise SystemExit("RAKUTEN_APP_ID is not set (add it as a repository secret)")
@@ -119,9 +124,12 @@ def run(
             "image_url": item.image_url, "review_average": item.review_average,
             "review_count": item.review_count, "caption": caption, "keyword": keyword,
             "room_url": template.format(code=item.code),
+            # one short sentence per sale; the page puts the right one in front only while that sale is on
+            "sale_lines": [sale_line(item, sl.label) for sl in sales],
         })
 
-    data = {"date": today.isoformat(), "keywords": keywords, "items": items}
+    data = {"date": today.isoformat(), "keywords": keywords, "items": items,
+            "sales": [sl.to_json() for sl in sales]}
     write_site(out_dir, data)
     _save_json(os.path.join(state_dir, "last_data.json"), data)  # shown again if a later day cannot be built
 
@@ -161,10 +169,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--out", default="site", help="Output folder for the site")
     parser.add_argument("--state", default="state", help="Folder that remembers picked items and captions")
     parser.add_argument("--ig", default="ig", help="Folder with the Instagram posts (published as its own page, /insta/)")
+    parser.add_argument("--sales", default="sales.txt", help="Text file with the sale periods (JST), edited by hand")
     parser.add_argument("--count", type=int, default=10)
     args = parser.parse_args(argv)
     base_tags = [t.strip() for t in os.environ.get("ROOM_BASE_TAGS", "").split(",") if t.strip()]
-    room_ok, result = build(args.out, args.state, ig_dir=args.ig, count=args.count, base_tags=base_tags)
+    sales, problems = load_sales(args.sales)
+    for problem in problems[:10]:
+        print(f"::warning file={args.sales}::{problem}")
+    room_ok, result = build(args.out, args.state, ig_dir=args.ig, count=args.count, base_tags=base_tags, sales=sales)
     if room_ok:
         print(f"Built {result['count']} ROOM items for keywords: {', '.join(result['keywords'])}"
               + (f" ({result['errors']} keyword searches failed)" if result["errors"] else ""))

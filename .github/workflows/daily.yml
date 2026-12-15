@@ -60,7 +60,7 @@ jobs:
           RAKUTEN_ALLOWED_SITE: ${{ secrets.RAKUTEN_ALLOWED_SITE }}
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
           ROOM_BASE_TAGS: ${{ vars.ROOM_BASE_TAGS }}
-        run: python generate.py --out site --state state_repo --ig ig
+        run: python generate.py --out site --state state_repo --ig ig --sales sales.txt
 
       - name: Save the state (a daily commit also keeps the schedule from being paused)
         env:
