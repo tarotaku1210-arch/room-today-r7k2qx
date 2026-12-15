@@ -90,9 +90,10 @@ function card(item) {
   box.append(name, meta); top.append(img, box);
   const ta = document.createElement('textarea'); ta.value = item.caption;
   let edited = false; ta.addEventListener('input', () => { edited = true; });
-  el.setSale = idx => {                                  // a sale line in front only while a sale is on
+  el.setSale = (idx, phase) => {                        // a sale line in front only from the day before a sale until it ends
     if (edited) return;
-    const line = idx >= 0 && item.sale_lines ? item.sale_lines[idx] : '';
+    const sl = idx >= 0 && item.sale_lines ? item.sale_lines[idx] : null;
+    const line = !sl ? '' : (typeof sl === 'string' ? sl : sl[phase] || sl.on);
     ta.value = (line ? line + '\n' : '') + item.caption;
     el.fit();
   };
@@ -136,16 +137,22 @@ function card(item) {
   const cards = DATA.items.map(i => { const c = card(i); $('list').appendChild(c); return c; });
   cards.forEach(c => c.fit());
   window.addEventListener('load', () => cards.forEach(c => c.fit()));
-  const SALES = (DATA.sales || []).map(x => ({ name: x.name, start: Date.parse(x.start), end: Date.parse(x.end) }));
-  let shown = -2;
+  const SALES = (DATA.sales || []).map(x => ({ name: x.name, start: Date.parse(x.start), from: Date.parse(x.show_from || x.start), end: Date.parse(x.end) }));
+  let shown = '';
+  const when = ms => new Date(ms).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   function applySale() {
     const now = Date.now();
-    const idx = SALES.findIndex(x => now >= x.start && now < x.end);   // decided when the page is opened, not when it was built
-    if (idx === shown) return;
-    shown = idx; cards.forEach(c => c.setSale(idx));
+    // decided when the page is opened, not when it was built
+    const idx = SALES.findIndex(x => now >= x.from && now < x.end);
+    const phase = idx >= 0 && now < SALES[idx].start ? 'pre' : 'on';
+    const key = idx + ':' + phase;
+    if (key === shown) return;
+    shown = key; cards.forEach(c => c.setSale(idx, phase));
     const note = $('saleNote');
     note.hidden = idx < 0;
-    if (idx >= 0) note.textContent = `いまは「${SALES[idx].name}」の期間中です。紹介文の先頭に、セールの一言を足しています（消してもかまいません）。`;
+    if (idx >= 0) note.textContent = phase === 'pre'
+      ? `「${SALES[idx].name}」が${when(SALES[idx].start)}から始まります。紹介文の先頭に、セールの一言を足しています（消してもかまいません）。`
+      : `いまは「${SALES[idx].name}」の期間中です。紹介文の先頭に、セールの一言を足しています（消してもかまいません）。`;
   }
   applySale(); setInterval(applySale, 60000); document.addEventListener('visibilitychange', applySale);
   progress();

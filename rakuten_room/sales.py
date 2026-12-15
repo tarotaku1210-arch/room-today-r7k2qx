@@ -23,9 +23,15 @@ class Sale:
     start: dt.datetime
     end: dt.datetime
 
+    @property
+    def show_from(self) -> dt.datetime:
+        """The sale line appears from the morning update (06:00 JST) of the day before the start date."""
+        day_before = self.start.astimezone(JST).date() - dt.timedelta(days=1)
+        return dt.datetime(day_before.year, day_before.month, day_before.day, 6, 0, tzinfo=JST)
+
     def to_json(self) -> dict:
-        return {"name": self.name, "label": self.label,
-                "start": self.start.isoformat(), "end": self.end.isoformat()}
+        return {"name": self.name, "label": self.label, "start": self.start.isoformat(),
+                "show_from": self.show_from.isoformat(), "end": self.end.isoformat()}
 
 
 def parse_when(text: str, *, end: bool = False) -> dt.datetime:
@@ -77,7 +83,8 @@ def load_sales(path: str) -> tuple[list[Sale], list[str]]:
 
 
 def relevant(sales: list[Sale], now: Optional[dt.datetime] = None, horizon_hours: int = 36) -> list[Sale]:
-    """Sales that are on now or start within the horizon (the page decides again when it is opened)."""
+    """Sales that are shown now or will be shown within the horizon (the page decides again when it is
+    opened). The 36 hours leave room for a morning update that GitHub starts late."""
     now = now or dt.datetime.now(JST)
     limit = now + dt.timedelta(hours=horizon_hours)
-    return [s for s in sales if s.end > now and s.start < limit]
+    return [s for s in sales if s.end > now and s.show_from < limit]

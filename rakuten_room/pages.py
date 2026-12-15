@@ -125,7 +125,8 @@ def run(
             "review_count": item.review_count, "caption": caption, "keyword": keyword,
             "room_url": template.format(code=item.code),
             # one short sentence per sale; the page puts the right one in front only while that sale is on
-            "sale_lines": [sale_line(item, sl.label) for sl in sales],
+            "sale_lines": [{"pre": sale_line(item, sl.label, before_start=True), "on": sale_line(item, sl.label)}
+                           for sl in sales],
         })
 
     data = {"date": today.isoformat(), "keywords": keywords, "items": items,

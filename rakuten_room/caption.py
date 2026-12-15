@@ -420,6 +420,11 @@ SALE_TEMPLATES = [
     "{sale}のうちに買っておきたい{genre}", "{sale}にそろえておきたい{genre}", "{sale}のタイミングで選びたい{genre}",
     "{sale}の買い物リストに入れておきたい{genre}", "{sale}をきっかけに見直したい{genre}", "{sale}で選ぶならこれ",
 ]
+SALE_TEMPLATES_BEFORE = [      # the day before the start: it has not begun yet
+    "{sale}の前に見ておきたい{genre}", "{sale}に向けてそろえておきたい{genre}",
+    "{sale}が始まる前に選んでおきたい{genre}", "{sale}の買い物リストに先に入れておきたい{genre}",
+    "{sale}の前に、気になる{genre}をチェック",
+]
 _SALE_BANNED = re.compile(r"[0-9０-９]|倍|%|％|円|ポイント|ポイ活|割|半額|特価|OFF|off|クーポン|最安|激安|格安|安い|お得")
 
 
@@ -429,10 +434,12 @@ def sale_label(label: str) -> str:
     return "セール" if not label or _SALE_BANNED.search(label) else label
 
 
-def sale_line(item: Item, label: str, *, variant: int = 0) -> str:
-    rng = random.Random(f"sale:{item.code}:{variant}")
+def sale_line(item: Item, label: str, *, variant: int = 0, before_start: bool = False) -> str:
+    """One sentence for the top of the caption. `before_start` is for the day before the sale begins."""
+    rng = random.Random(f"sale:{item.code}:{variant}:{before_start}")
     genre = "贈り物" if is_gift(item) else (_best_match(item, SALE_GENRES) or "アイテム")
-    return rng.choice(SALE_TEMPLATES).format(sale=sale_label(label), genre=genre)
+    templates = SALE_TEMPLATES_BEFORE if before_start else SALE_TEMPLATES
+    return rng.choice(templates).format(sale=sale_label(label), genre=genre)
 
 
 # --- no-repeat guard ----------------------------------------------------------------------------
