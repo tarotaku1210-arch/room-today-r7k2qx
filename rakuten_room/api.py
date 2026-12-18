@@ -41,6 +41,9 @@ class Item:
     review_count: Optional[int]
     caption: str
     rank: Optional[int] = None  # position in a ranking (None for keyword search)
+    genre_id: str = ""          # Rakuten's own genre of the product (leaf)
+    catchcopy: str = ""
+    genre_path: str = ""        # e.g. "家電 > 季節家電 > 加湿器", filled in by rakuten_room.genres when available
 
 
 def _opt(value: Any, cast: Any) -> Any:
@@ -79,6 +82,8 @@ def parse_items(payload: dict) -> list[Item]:
                 review_count=_opt(data.get("reviewCount"), int),
                 caption=data.get("itemCaption", ""),
                 rank=_opt(data.get("rank"), int),
+                genre_id=str(data.get("genreId") or ""),
+                catchcopy=data.get("catchcopy", "") or "",
             )
         )
     return items

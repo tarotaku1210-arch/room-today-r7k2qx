@@ -20,6 +20,7 @@ from rakuten_affiliate.api import RakutenApiError
 from .api import DEFAULT_ENDPOINT, NEW_PLATFORM_ENDPOINT, Item, build_origin_headers, search_items
 from .caption import sale_line, unique_caption
 from .envutil import env, referer
+from .genres import enrich_genres
 from .picks import pick_items
 from .seasonal import seasonal_keywords
 from .sales import Sale, load_sales, relevant
@@ -114,6 +115,12 @@ def run(
             )
         raise SystemExit("No items could be picked today. " + message)
 
+    # Rakuten's genre name tells what the product really is (best effort; the title alone is the fallback)
+    genre_problem = enrich_genres(
+        [i for i, _ in picks], os.path.join(state_dir, "genres.json"), application_id=app_id,
+        access_key=access_key, referer=creds["referer"], endpoint=env("RAKUTEN_GENRE_API_ENDPOINT") or None,
+        pause=pause)
+
     template = RoomSelectors().post_url_template
     items = []
     for item, keyword in picks:
@@ -139,7 +146,7 @@ def run(
     picked = {c: d for c, d in picked.items() if (today - dt.date.fromisoformat(d)).days < KEEP_DAYS * 2}
     _save_json(picked_path, picked)
     _save_json(captions_path, used[-KEEP_CAPTIONS:])
-    return {"count": len(items), "keywords": keywords, "errors": len(errors)}
+    return {"count": len(items), "keywords": keywords, "errors": len(errors), "genre_problem": genre_problem}
 
 
 def build(out_dir: str, state_dir: str, *, ig_dir: str = "ig", **kwargs) -> tuple[bool, dict]:
@@ -178,6 +185,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     for problem in problems[:10]:
         print(f"::warning file={args.sales}::{problem}")
     room_ok, result = build(args.out, args.state, ig_dir=args.ig, count=args.count, base_tags=base_tags, sales=sales)
+    if result.get("genre_problem"):
+        print(f"::warning::Rakuten genre lookup failed ({result['genre_problem']}); captions use the product title only. "
+              "Set RAKUTEN_GENRE_API_ENDPOINT if the endpoint differs.")
     if room_ok:
         print(f"Built {result['count']} ROOM items for keywords: {', '.join(result['keywords'])}"
               + (f" ({result['errors']} keyword searches failed)" if result["errors"] else ""))
