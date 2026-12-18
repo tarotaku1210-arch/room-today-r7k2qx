@@ -2,7 +2,7 @@ name: daily-room-picks
 
 on:
   schedule:
-    - cron: "0 21 * * *"   # 21:00 UTC = 06:00 Japan time (GitHub may start a little late)
+    - cron: "23 20 * * *"   # 20:23 UTC = 05:23 Japan time; GitHub often starts scheduled runs 30-120 min late (and busy minutes like :00 even later), so this lands before 7:00
   workflow_dispatch:        # lets you run it by hand from the Actions tab
 
 permissions:
