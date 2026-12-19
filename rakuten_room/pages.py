@@ -149,13 +149,28 @@ def run(
     return {"count": len(items), "keywords": keywords, "errors": len(errors), "genre_problem": genre_problem}
 
 
-def build(out_dir: str, state_dir: str, *, ig_dir: str = "ig", **kwargs) -> tuple[bool, dict]:
+def _reuse_today(out_dir: str, state_dir: str, *, sales=None, now=None, **_ignored) -> Optional[dict]:
+    """Extra scheduled runs (GitHub sometimes drops one) must not swap today's list for a new one:
+    when today's list already exists, publish it again (with the current sale periods) and stop."""
+    now = now or dt.datetime.now(JST)
+    last = _load_json(os.path.join(state_dir, "last_data.json"), None)
+    if not last or last.get("date") != now.date().isoformat() or not last.get("items"):
+        return None
+    last["sales"] = [sl.to_json() for sl in relevant(sales or [], now)]
+    last.pop("stale", None)
+    last.pop("error", None)
+    write_site(out_dir, last)
+    return {"count": len(last["items"]), "keywords": last.get("keywords", []), "errors": 0, "genre_problem": ""}
+
+
+def build(out_dir: str, state_dir: str, *, ig_dir: str = "ig", keep_today: bool = False, **kwargs) -> tuple[bool, dict]:
     """Builds the whole site. If today's ROOM picks cannot be made (API trouble, wrong settings), the
     page still goes out with the last good list (marked as old) and the reason, so the other tabs
     keep working. Returns (room_ok, result)."""
     room_ok, result = True, {}
     try:
-        result = run(out_dir, state_dir, **kwargs)
+        result = _reuse_today(out_dir, state_dir, **kwargs) if keep_today else None
+        result = result or run(out_dir, state_dir, **kwargs)
     except SystemExit as e:
         room_ok = False
         reason = " ".join(str(e.code).split())[:400]
@@ -184,7 +199,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     sales, problems = load_sales(args.sales)
     for problem in problems[:10]:
         print(f"::warning file={args.sales}::{problem}")
-    room_ok, result = build(args.out, args.state, ig_dir=args.ig, count=args.count, base_tags=base_tags, sales=sales)
+    keep_today = os.environ.get("ROOM_KEEP_TODAY") == "1"
+    room_ok, result = build(args.out, args.state, ig_dir=args.ig, keep_today=keep_today, count=args.count, base_tags=base_tags, sales=sales)
     if result.get("genre_problem"):
         print(f"::warning::Rakuten genre lookup failed ({result['genre_problem']}); captions use the product title only. "
               "Set RAKUTEN_GENRE_API_ENDPOINT if the endpoint differs.")

@@ -2,7 +2,11 @@ name: daily-room-picks
 
 on:
   schedule:
-    - cron: "23 20 * * *"   # 20:23 UTC = 05:23 Japan time; GitHub often starts scheduled runs 30-120 min late (and busy minutes like :00 even later), so this lands before 7:00
+    # GitHub drops or delays scheduled runs (two mornings in a row nothing started), so there are three tries;
+    # a later try only re-publishes today's list when the earlier one already made it (see ROOM_KEEP_TODAY).
+    - cron: "23 20 * * *"   # 05:23 Japan time
+    - cron: "41 20 * * *"   # 05:41
+    - cron: "17 21 * * *"   # 06:17
   workflow_dispatch:        # lets you run it by hand from the Actions tab
 
 permissions:
@@ -60,6 +64,7 @@ jobs:
           RAKUTEN_ALLOWED_SITE: ${{ secrets.RAKUTEN_ALLOWED_SITE }}
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
           ROOM_BASE_TAGS: ${{ vars.ROOM_BASE_TAGS }}
+          ROOM_KEEP_TODAY: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: python generate.py --out site --state state_repo --ig ig --sales sales.txt
 
       - name: Save the state (a daily commit also keeps the schedule from being paused)
