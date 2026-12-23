@@ -112,7 +112,24 @@ def suggest_hashtags(item: Item, base: Optional[list[str]] = None, *, limit: int
     for t in own[:2] + nouns + category + features + fallback + own[2:]:
         if t and t not in tags:
             tags.append(t)
-    return tags[:limit]
+    return _combine_modifiers(tags, (nouns[0] if nouns else (match.category.tags[0] if match else "")))[:limit]
+
+
+# A tag that is only a modifier ("おすすめ", "日本製") means nothing alone: it becomes "〇〇おすすめ" / "日本製〇〇",
+# or is dropped when the product noun is unknown.
+_MODIFIER_TAGS = set(FEATURE_WORDS) | {"おすすめ"}
+
+
+def _combine_modifiers(tags: list, main: str) -> list:
+    out: list = []
+    for t in tags:
+        if t in _MODIFIER_TAGS:
+            if not main or main == t or t in main:
+                continue
+            t = main + t if t in ("おすすめ", "ギフト") else t + main
+        if t not in out:
+            out.append(t)
+    return out
 
 
 def _format_tags(hashtags: Optional[list[str]]) -> str:
