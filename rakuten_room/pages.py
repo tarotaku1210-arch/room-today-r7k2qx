@@ -22,7 +22,7 @@ from .caption import sale_line, unique_caption
 from .envutil import env, referer
 from .genres import enrich_genres
 from .picks import pick_items
-from .seasonal import seasonal_keywords
+from .seasonal import FOCUS_KEYWORDS, focus_accepts
 from .sales import Sale, load_sales, relevant
 from .selectors import RoomSelectors
 
@@ -98,10 +98,10 @@ def run(
               if (today - dt.date.fromisoformat(d)).days < KEEP_DAYS}
     used: list = _load_json(captions_path, [])
 
-    keywords = seasonal_keywords(today)
+    keywords = list(FOCUS_KEYWORDS)
     picks, errors = pick_items(
         lambda kw: search(kw, limit=30, sort="review-count", **creds), keywords,
-        exclude=recent.__contains__, count=count, pause=pause)
+        exclude=recent.__contains__, accept=focus_accepts, count=count, pause=pause)
     if not picks:
         message = errors[0][:300] if errors else "No results."
         if "REFERRER" in message.upper():

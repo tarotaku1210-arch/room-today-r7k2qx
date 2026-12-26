@@ -27,3 +27,16 @@ ELECTRONICS = {
 
 def seasonal_keywords(today: Optional[dt.date] = None) -> list[str]:
     return list(SEASONAL_KEYWORDS[(today or dt.date.today()).month])
+
+
+# The phone page sticks to ONE genre (people who sell keep to one): winter bedding and loungewear.
+# One search per keyword; the picker takes the results round-robin, so no single kind dominates the ten.
+FOCUS_KEYWORDS = ["掛け布団", "毛布", "敷きパッド", "枕", "ルームウェア", "パジャマ", "着る毛布", "ルームソックス"]
+# What a result must be (by the category engine) to be shown, so a stray 福袋 or gadget never slips in.
+FOCUS_CATEGORIES = {"着る毛布", "電気毛布", "ブランケット・ひざ掛け", "寝具", "衣類"}
+
+
+def focus_accepts(item) -> bool:
+    from .categories import classify
+    m = classify(item.name)
+    return bool(m and m.category.key in FOCUS_CATEGORIES)

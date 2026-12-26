@@ -43,6 +43,7 @@
   .slides { display:flex; flex-direction:column; gap:10px; margin:10px 0; }
   .slide { position:relative; }
   .slide img { display:block; width:100%; height:auto; border-radius:10px; border:1px solid var(--line); background:var(--line); }
+  .vid video { display:block; width:100%; max-height:70vh; height:auto; border-radius:10px; border:1px solid var(--line); background:#000; }
   .slide span { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:2px 8px; border-radius:99px; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
   .grid button { width:100%; }
@@ -61,7 +62,7 @@
   <div class="progress"><span id="igProgressText">0/0本</span><div class="bar"><div id="igProgressBar"></div></div></div>
 </header>
 <main>
-  <p class="notice">このページは何も投稿しません。画像を保存し、文章をコピーしたら、Instagramのアプリを開いて、自分で投稿してください。</p>
+  <p class="notice">このページは何も投稿しません。画像（動画のときは動画）を保存し、文章をコピーしたら、Instagramのアプリを開いて、自分で投稿してください。</p>
   <label class="pick">番号を選ぶ <select id="igSelect"></select></label>
   <div id="igBody"></div>
 </main>
@@ -106,6 +107,12 @@ function igFillSelect() {
   });
 }
 function igFetchFiles(post) {      // started as soon as a post is shown, so "save" can share instantly
+  if (post.video) {                // a reel: one mp4 instead of the images
+    return (async () => {
+      const blob = await (await fetch(post.video)).blob();
+      return [new File([blob], post.video.split('?')[0].split('/').pop(), { type: 'video/mp4' })];
+    })();
+  }
   return Promise.all(post.images.map(async (src, i) => {
     const blob = await (await fetch(src)).blob();
     return new File([blob], src.split('?')[0].split('/').pop(), { type: blob.type || 'image/png' });
@@ -119,8 +126,9 @@ async function igSaveImages(post) {
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
   } catch (e) {}
-  toast('まとめて保存できない端末です。画像を1枚ずつ長押しして、「写真に追加」（保存）してください', 7000);
-  const first = document.querySelector('.slide img'); if (first) first.scrollIntoView({ behavior: 'smooth' });
+  toast(post.video ? '保存できない端末です。動画を長押しして、「写真に追加」（保存）してください'
+                   : 'まとめて保存できない端末です。画像を1枚ずつ長押しして、「写真に追加」（保存）してください', 7000);
+  const first = document.querySelector('.slide img, .vid video'); if (first) first.scrollIntoView({ behavior: 'smooth' });
 }
 function igOpenApp() {
   window.location.href = 'instagram://app';        // only opens the app; nothing is posted from here
@@ -141,9 +149,15 @@ function igRender() {
   const post = igPosts.find(p => p.number === igCurrent);
   const isDone = igDone.has(post.number);
   igFiles = igFetchFiles(post); igFiles.catch(() => {});
-  $('igTitle').textContent = `インスタ ${post.number}番（5枚）` + (isDone ? ' 投稿済み' : '');
+  $('igTitle').textContent = `インスタ ${post.number}番（${post.video ? '動画' : post.images.length + '枚'}）` + (isDone ? ' 投稿済み' : '');
   const slides = document.createElement('div'); slides.className = 'slides';
-  post.images.forEach((src, i) => {
+  if (post.video) {
+    const w = document.createElement('div'); w.className = 'vid';
+    const v = document.createElement('video'); v.src = post.video; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+    if (post.images && post.images.length) v.poster = post.images[0];
+    w.appendChild(v); slides.appendChild(w);
+  }
+  (post.video ? [] : post.images).forEach((src, i) => {
     const w = document.createElement('div'); w.className = 'slide';
     const im = document.createElement('img'); im.src = src; im.alt = `${post.number}番 ${i + 1}枚目`; im.loading = 'lazy';
     const c = document.createElement('span'); c.textContent = `${i + 1}/${post.images.length}`;
@@ -153,7 +167,7 @@ function igRender() {
   const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; };
   ta.addEventListener('input', fit);
   const grid = document.createElement('div'); grid.className = 'grid';
-  const bSave = document.createElement('button'); bSave.type = 'button'; bSave.className = 'ig'; bSave.textContent = '画像を保存';
+  const bSave = document.createElement('button'); bSave.type = 'button'; bSave.className = 'ig'; bSave.textContent = post.video ? '動画を保存' : '画像を保存';
   bSave.onclick = () => igSaveImages(post);
   const bCopy = document.createElement('button'); bCopy.type = 'button'; bCopy.textContent = '文章をコピー';
   bCopy.onclick = () => toast(copy(ta.value) ? '文章をコピーしました' : 'コピーできませんでした。文章を長押ししてコピーしてください');

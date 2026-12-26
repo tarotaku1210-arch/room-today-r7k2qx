@@ -7,7 +7,7 @@ being ten items of one kind. Already-posted items are skipped.
 from __future__ import annotations
 
 import time
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Optional
 
 from rakuten_affiliate.api import RakutenApiError
 
@@ -22,6 +22,7 @@ def pick_items(
     count: int = 10,
     min_review: float = 4.0,
     min_review_count: int = 10,
+    accept: Optional[Callable[[Item], bool]] = None,
     pause: float = 0.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[list[tuple[Item, str]], list[str]]:
@@ -40,6 +41,7 @@ def pick_items(
             i for i in found
             if i.review_average is not None and i.review_average >= min_review
             and (i.review_count or 0) >= min_review_count and not exclude(i.code)
+            and (accept is None or accept(i))
         ]))
     chosen: list[tuple[Item, str]] = []
     seen: set[str] = set()
