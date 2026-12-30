@@ -39,4 +39,8 @@ FOCUS_CATEGORIES = {"着る毛布", "電気毛布", "ブランケット・ひざ
 def focus_accepts(item) -> bool:
     from .categories import classify
     m = classify(item.name)
-    return bool(m and m.category.key in FOCUS_CATEGORIES)
+    if not (m and m.category.key in FOCUS_CATEGORIES):
+        return False
+    if m.category.key == "衣類":      # only loungewear / sleepwear / warm socks, not leggings or sweaters
+        return any(w in item.name for w in ("ルームウェア", "部屋着", "パジャマ", "ナイトウェア", "ルームソックス", "ルームシューズ", "ルームパンツ", "靴下", "ソックス", "もこもこ"))
+    return True
